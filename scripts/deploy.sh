@@ -7,7 +7,8 @@ REMOTE="devops"                     # псевдоним из ~/.ssh/config (П�
 REMOTE_DIR="/var/www/devops-site"
 SITE_URL="https://devops.local"
 CA_CERT="${HOME}/devops.crt"
-LOCAL_DIR="$(git rev-parse --show-toplevel)/site/"
+cd "$(git rev-parse --show-toplevel)"   # относительный путь: rsync на Windows трактует "C:/..." как удалённый узел
+LOCAL_DIR="site/"
 
 # 1. Разбор аргумента --dry-run
 DRY_RUN=0

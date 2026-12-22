@@ -46,5 +46,22 @@ BAD_PORTS="$(ss -tln | grep -E ':(5000|5432)\b' | grep -v '127.0.0.1' | wc -l)"
 check "Порты 5000 и 5432 не прослушиваются вне 127.0.0.1" "0" "$BAD_PORTS"
 ENV_PERMS="$(stat -c '%a' ~/app/.env 2>/dev/null)"
 check "Права файла .env равны 600" "600" "$ENV_PERMS"
+echo "[6] Контрольная работа № 2"
+REDIS_CID="$(docker compose --project-directory ~/kr2 ps -q redis 2>/dev/null)"
+REDIS_HEALTH="none"
+[[ -n "$REDIS_CID" ]] && REDIS_HEALTH="$(docker inspect -f '{{.State.Health.Status}}' "$REDIS_CID" 2>/dev/null)"
+check "Контейнер redis healthy" "healthy" "$REDIS_HEALTH"
+APP_PORT="$(docker compose --project-directory ~/kr2 port app 8003 2>/dev/null)"
+if [[ -n "$APP_PORT" ]]; then
+    NOT_LOCAL="$(echo "$APP_PORT" | grep -vc '^127\.0\.0\.1:')"
+else
+    NOT_LOCAL="not-published"
+fi
+check "Порт 8003 опубликован только на 127.0.0.1" "0" "$NOT_LOCAL"
+check "Права файла ~/kr2/.env равны 600" "600" "$(stat -c '%a' ~/kr2/.env 2>/dev/null)"
+openssl x509 -in /etc/ssl/certs/kr2.crt -checkend 2592000 >/dev/null 2>&1
+check "Сертификат kr2 действителен более 30 дней" "0" "$?"
+[[ -L /etc/nginx/sites-enabled/kr2 ]]
+check "Ресурс kr2 активирован в nginx" "0" "$?"
 echo "Пройдено: $PASS, не пройдено: $FAIL"
 [[ $FAIL -eq 0 ]] && exit 0 || exit 1

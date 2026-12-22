@@ -59,3 +59,14 @@ ClientAliveCountMax 2
 openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/devops.key -out /etc/ssl/certs/devops.crt -subj "/CN=devops.local" -addext "subjectAltName=DNS:devops.local"
 Срок действия: 365 дней с момента формирования (2026-12-21); продление выполняется повторным формированием с последующим копированием devops.crt на клиентские узлы.
 Порядок применения изменений: sudo nginx -t && sudo systemctl reload nginx.
+
+## 9. Контейнеризация
+Docker Engine (docker-ce, плагин docker compose) установлен из официального репозитория Docker (на ВМ использовано зеркало mirrors.ustc.edu.cn, так как основной CDN отдавал данные слишком медленно). Пользователь devops состоит в группе docker, что фактически равно правам root на хосте.
+Приложение: каталог ~/app (Flask + gunicorn, образ devops-app:1.0 на основе python:3.12-slim, запуск от непривилегированного пользователя app) и PostgreSQL 16 (postgres:16-alpine). Состав описан в app/docker-compose.yml, проект называется app, контейнеры app-app-1 и app-db-1.
+Сеть: пользовательская сеть app_backend, контейнеры обращаются друг к другу по имени сервиса (db). База данных наружу не публикуется. Приложение опубликовано только на 127.0.0.1:5000.
+Данные: именованный том app_db_data (сохраняется при docker compose down, удаляется только при docker compose down -v).
+Секреты: файл ~/app/.env, права 600, в репозиторий не попадает (.gitignore); шаблон - app/.env.example. Пароль генерируется командой openssl rand -hex 16.
+Публикация портов обходит UFW: Docker сам добавляет правила в таблицу nat (цепочка DOCKER), поэтому запись "-p 5001:5000" делает порт доступным извне при отсутствии правила в ufw status. Поэтому порты публикуются только на 127.0.0.1, а наружу приложение выставлено через Nginx.
+Обратный прокси: в блок 443 сайта devops.local добавлен location /app/ с proxy_pass http://127.0.0.1:5000/ и заголовками Host, X-Real-IP, X-Forwarded-For, X-Forwarded-Proto. Проверка: curl --cacert devops.crt https://devops.local/app/. При остановленном контейнере приложения Nginx отвечает 502 Bad Gateway, в devops-site.error.log появляется запись connect() failed (111: Connection refused).
+Запуск и обслуживание: cd ~/app && docker compose up -d --build; остановка - docker compose down; логи - docker compose logs.
+Снимок ВМ: 05-docker-compose.

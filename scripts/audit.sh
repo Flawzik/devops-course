@@ -38,5 +38,13 @@ if [[ "$WORLD_WRITABLE" == "0" && "$KEY_PERMS" == "600" ]]; then
 else
     echo "  [FAIL] Обнаружены файлы с избыточными правами (world_writable=$WORLD_WRITABLE, key_perms=$KEY_PERMS)"; ((FAIL++))
 fi
+echo "[5] Контейнеризация"
+check "Служба docker активна" "active" "$(systemctl is-active docker)"
+DB_HEALTH="$(docker inspect -f '{{.State.Health.Status}}' app-db-1 2>/dev/null)"
+check "Контейнер СУБД healthy" "healthy" "$DB_HEALTH"
+BAD_PORTS="$(ss -tln | grep -E ':(5000|5432)\b' | grep -v '127.0.0.1' | wc -l)"
+check "Порты 5000 и 5432 не прослушиваются вне 127.0.0.1" "0" "$BAD_PORTS"
+ENV_PERMS="$(stat -c '%a' ~/app/.env 2>/dev/null)"
+check "Права файла .env равны 600" "600" "$ENV_PERMS"
 echo "Пройдено: $PASS, не пройдено: $FAIL"
 [[ $FAIL -eq 0 ]] && exit 0 || exit 1

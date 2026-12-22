@@ -48,3 +48,14 @@ ClientAliveCountMax 2
 03-ssh-hardened — после усиления защиты SSH (задание 2).
 04-nginx-https (создаётся в ПР № 6) — после перевода веб-сервера на HTTPS.
 05-docker-compose (создаётся в ПР № 7) — после развёртывания приложения в контейнерах.
+
+## 8. Веб-сервер
+Устанавливаемый пакет: nginx (версия 1.28.3, Ubuntu); для доставки содержимого дополнительно установлен rsync.
+Конфигурация ресурса: /etc/nginx/sites-available/devops-site, подключена символической ссылкой в /etc/nginx/sites-enabled/; стандартный ресурс default отключён (ссылка удалена).
+Блок 1 (порт 80): перенаправление return 301 https://$host$request_uri. Блок 2 (порт 443, ssl): root /var/www/devops-site, протоколы TLSv1.2 и TLSv1.3, собственные журналы /var/log/nginx/devops-site.access.log и devops-site.error.log, страница ошибки 404.html.
+Каталог ресурса: /var/www/devops-site, владелец devops:devops, права 755 для каталога и 644 для файлов; файлов с правом записи для всех нет (проверка: find /var/www/devops-site -perm -o+w). Доставка выполняется scripts/deploy.sh (rsync --delete --chmod=D755,F644).
+Сертификат: /etc/ssl/certs/devops.crt, владелец root, права 644. Ключ: /etc/ssl/private/devops.key, владелец root, права 600.
+Команда формирования сертификата (самоподписанный, RSA 2048, срок 365 дней, поле SAN обязательно):
+openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/devops.key -out /etc/ssl/certs/devops.crt -subj "/CN=devops.local" -addext "subjectAltName=DNS:devops.local"
+Срок действия: 365 дней с момента формирования (2026-12-21); продление выполняется повторным формированием с последующим копированием devops.crt на клиентские узлы.
+Порядок применения изменений: sudo nginx -t && sudo systemctl reload nginx.
